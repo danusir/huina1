@@ -1,28 +1,61 @@
 name: Build APK
 on: workflow_dispatch
 
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/node_modules
+          sudo apt-get clean
+          df -h
+
+      - name: Runner resources
+        run: |
+          nproc
+          free -h
+          df -h
+
       - uses: actions/checkout@v5
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: 17
+
       - run: unzip -q zyx-1.2.0-russian.zip
+
       - run: npm ci
         working-directory: zyx-1.2.0
+
       - run: npx expo prebuild --platform android --no-install
         working-directory: zyx-1.2.0
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a -Pandroid.enableMinifyInReleaseBuilds=false --no-daemon
+
+      - name: Build release APK
+        run: >
+          ./gradlew assembleRelease
+          -PreactNativeArchitectures=arm64-v8a
+          -Pandroid.enableMinifyInReleaseBuilds=false
+          -Pkotlin.daemon.jvmargs="-Xmx2g"
+          -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+          --max-workers=2
+          --no-parallel
+          --no-daemon
+          --stacktrace
         working-directory: zyx-1.2.0/android
         env:
           SENTRY_DISABLE_AUTO_UPLOAD: true
+
       - uses: actions/upload-artifact@v5
         with:
           name: Zyx-russian
