@@ -30,12 +30,6 @@ jobs:
       - name: Unpack project
         run: unzip -q zyx-1.2.0-russian.zip
 
-      - name: Apply SoundCloud patch
-        run: |
-          unzip -oq zyx-patch.zip -d patch
-          cp -r patch/zyx-patch/src/. zyx-1.2.0/src/
-          grep -c "scrapeClientId" zyx-1.2.0/src/music/soundcloud.ts
-
       - run: npm ci
         working-directory: zyx-1.2.0
 
